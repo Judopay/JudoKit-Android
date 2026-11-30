@@ -30,6 +30,7 @@ import com.judokit.android.examples.feature.tokenpayments.TokenPaymentsActivity
 import com.judokit.android.examples.model.DemoFeature
 import com.judokit.android.examples.settings.SettingsActivity
 import com.judokit.android.examples.settings.applyImportSettings
+import com.judokit.android.examples.settings.importSettingsFromIntent
 import com.judokit.android.examples.settings.readImportedJson
 import com.judokit.android.examples.settings.showImportSettingsDialog
 import com.judopay.judokit.android.JUDO_OPTIONS
@@ -47,7 +48,6 @@ class DemoFeatureListActivity : AppCompatActivity() {
     private lateinit var viewModel: DemoFeatureListViewModel
     private lateinit var notificationPermissionLauncher: NotificationPermissionLauncher
 
-    private var deepLinkIntent = intent
     private var getTransactionDialog: AlertDialog? = null
 
     private val judoLaunchers =
@@ -117,6 +117,8 @@ class DemoFeatureListActivity : AppCompatActivity() {
 
         PreferenceManager.setDefaultValues(this, R.xml.root_preferences, false)
         PreferenceManager.setDefaultValues(this, R.xml.google_pay_preferences, false)
+        // A recreated Activity gets its original intent back, so only import on a fresh start.
+        if (savedInstanceState == null) importSettingsFromIntent(intent)
         notificationPermissionLauncher.requestPermissionIfNeeded()
 
         lifecycleScope.launch {
@@ -124,6 +126,11 @@ class DemoFeatureListActivity : AppCompatActivity() {
                 viewModel.effects.collect { handleEffect(it) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importSettingsFromIntent(intent)
     }
 
     private fun setupChucker() {
@@ -151,10 +158,7 @@ class DemoFeatureListActivity : AppCompatActivity() {
         }
     }
 
-    private fun onJudoResult(result: JudoPaymentResult) {
-        deepLinkIntent = intent
-        viewModel.handleJudoPaymentResult(result)
-    }
+    private fun onJudoResult(result: JudoPaymentResult) = viewModel.handleJudoPaymentResult(result)
 
     private fun handleEffect(effect: DemoFeatureListEffect) {
         when (effect) {
