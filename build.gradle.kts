@@ -33,7 +33,7 @@ subprojects {
             if (requested.group?.startsWith("com.fasterxml.jackson") == true) {
                 useVersion(libs.versions.jackson.get())
                 because(
-                    "Pin Jackson versions used by Dokka to address critical jackson-databind findings " +
+                    "Pin Jackson versions used by Dokka to address critical vulnerabilities of jackson-databind " +
                         "(Snyk: org.jetbrains.dokka:dokka-core:2.2.0 → com.fasterxml.jackson.core:jackson-databind:2.15.3)",
                 )
             }
