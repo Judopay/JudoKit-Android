@@ -5,5 +5,5 @@ on:
 
 jobs:
   build_and_test:
-    uses: Judopay/github-actions/.github/workflows/android-build-and-test.yml@master
+    uses: Judopay/github-actions/.github/workflows/android-build-and-test.yml@fix/NONE/sonar-full-clone
     secrets: inherit
