@@ -22,43 +22,38 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.judokit.android.examples.R
-import com.judopay.judokit.android.model.CardNetwork
-import com.judopay.judokit.android.model.securityCodeLength
+import com.judokit.android.examples.ui.theme.JudoKitAndroidTheme
+
+/** Identifies the token payments screen in UI tests. */
+const val TOKEN_PAYMENTS_TAG = "token_payments"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("LongParameterList", "LongMethod", "MagicNumber", "UnstableCollections")
+@Suppress("LongMethod")
 fun TokenPaymentsScreen(
-    viewModel: TokenPaymentsViewModel,
-    onTokenizeNewCard: () -> Unit,
-    onTokenPayment: () -> Unit,
-    onTokenPreAuth: () -> Unit,
+    state: TokenPaymentsUiState,
+    snackbarHostState: SnackbarHostState,
+    onIntent: (TokenPaymentsUiIntent) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isFormValid by remember {
-        derivedStateOf { viewModel.scheme.isNotBlank() && viewModel.token.isNotBlank() && viewModel.lastFour.isNotBlank() }
-    }
-    val securityCodeLength by remember(key1 = viewModel.scheme) {
-        mutableIntStateOf(CardNetwork.withIdentifier(viewModel.scheme.toIntOrNull() ?: 0).securityCodeLength)
-    }
-
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.testTag(TOKEN_PAYMENTS_TAG),
         contentWindowInsets = WindowInsets.safeContent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.feature_title_token_payments)) },
@@ -97,52 +92,52 @@ fun TokenPaymentsScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
             OutlinedTextField(
-                value = viewModel.scheme,
-                onValueChange = { viewModel.scheme = it.take(2) },
+                value = state.scheme,
+                onValueChange = { onIntent(TokenPaymentsUiIntent.SchemeChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.label_scheme)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                enabled = !viewModel.isBusy,
+                enabled = !state.isBusy,
                 singleLine = true,
             )
             OutlinedTextField(
-                value = viewModel.token,
-                onValueChange = { viewModel.token = it },
+                value = state.token,
+                onValueChange = { onIntent(TokenPaymentsUiIntent.TokenChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.label_token)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                enabled = !viewModel.isBusy,
+                enabled = !state.isBusy,
                 singleLine = true,
             )
             OutlinedTextField(
-                value = viewModel.lastFour,
-                onValueChange = { viewModel.lastFour = it.take(4) },
+                value = state.lastFour,
+                onValueChange = { onIntent(TokenPaymentsUiIntent.LastFourChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.label_last_four)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                enabled = !viewModel.isBusy,
+                enabled = !state.isBusy,
                 singleLine = true,
             )
             OutlinedTextField(
-                value = viewModel.securityCode,
-                onValueChange = { viewModel.securityCode = it.take(securityCodeLength) },
+                value = state.securityCode,
+                onValueChange = { onIntent(TokenPaymentsUiIntent.SecurityCodeChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.label_security_code)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                enabled = !viewModel.isBusy,
+                enabled = !state.isBusy,
                 singleLine = true,
             )
             OutlinedTextField(
-                value = viewModel.cardholderName,
-                onValueChange = { viewModel.cardholderName = it },
+                value = state.cardholderName,
+                onValueChange = { onIntent(TokenPaymentsUiIntent.CardholderNameChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.label_cardholder_name)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                enabled = !viewModel.isBusy,
+                enabled = !state.isBusy,
                 singleLine = true,
             )
             OutlinedButton(
-                onClick = onTokenizeNewCard,
+                onClick = { onIntent(TokenPaymentsUiIntent.TokenizeCardClicked) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.create_card_token).uppercase())
@@ -156,19 +151,33 @@ fun TokenPaymentsScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
             Button(
-                onClick = onTokenPayment,
+                onClick = { onIntent(TokenPaymentsUiIntent.TokenPaymentClicked) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                enabled = isFormValid && !viewModel.isBusy,
+                enabled = state.isFormValid && !state.isBusy,
             ) {
                 Text(stringResource(R.string.token_payment).uppercase())
             }
             Button(
-                onClick = onTokenPreAuth,
+                onClick = { onIntent(TokenPaymentsUiIntent.TokenPreAuthClicked) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                enabled = isFormValid && !viewModel.isBusy,
+                enabled = state.isFormValid && !state.isBusy,
             ) {
                 Text(stringResource(R.string.preauth_token_payment).uppercase())
             }
         }
+    }
+}
+
+@Preview
+@Composable
+@Suppress("UnusedPrivateMember") // Rendered by the IDE.
+private fun TokenPaymentsScreenPreview() {
+    JudoKitAndroidTheme {
+        TokenPaymentsScreen(
+            state = TokenPaymentsUiState(scheme = "1", token = "tok_123", lastFour = "4242"),
+            snackbarHostState = SnackbarHostState(),
+            onIntent = {},
+            onClose = {},
+        )
     }
 }

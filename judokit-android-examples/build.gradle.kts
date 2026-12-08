@@ -6,6 +6,8 @@ plugins {
     id("judokit.android.kotlin")
     id("judokit.android.lint")
     id("judokit.firebase")
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.junit5)
 }
 
 android {
@@ -14,6 +16,8 @@ android {
     defaultConfig {
         applicationId = Namespaces.EXAMPLE_APP
         versionName = Versions.VERSION_NAME
+        // Navigation 3 needs API 24. Only the example app: the SDK itself still supports API 23.
+        minSdk = 24
     }
 }
 
@@ -24,17 +28,22 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.android.material)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.preference.ktx)
     implementation(libs.chucker)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.fragment.compose)
+    implementation(libs.kotlinx.serialization.core)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)
 
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.material.icons.extended)
-    implementation(libs.androidx.compose.material)
+    implementation(libs.material.icons.core)
     implementation(libs.androidx.ui.tooling.preview)
 
     implementation(libs.squareup.retrofit2)
@@ -51,9 +60,16 @@ dependencies {
     debugImplementation(libs.androidx.junit.ktx)
     debugImplementation(libs.androidx.espresso.contrib)
 
+    testImplementation(libs.junit.jupiter.api)
+    testRuntimeOnly(libs.junit.jupiter.engine)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.google.truth)
+    testImplementation(libs.turbine)
+
     androidTestImplementation(libs.gson)
     androidTestImplementation(libs.bundles.androidx.espresso)
     androidTestImplementation(libs.bundles.androidx.test)
     androidTestImplementation(libs.androidx.ui.test.junit4)
+    androidTestImplementation(libs.google.truth)
     androidTestImplementation(libs.androidx.room.runtime)
 }

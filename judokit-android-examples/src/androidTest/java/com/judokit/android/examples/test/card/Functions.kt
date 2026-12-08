@@ -1,6 +1,20 @@
 package com.judokit.android.examples.test.card
 
 import androidx.annotation.IdRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
@@ -18,15 +32,18 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.chuckerteam.chucker.api.Chucker
-import com.judokit.android.examples.result.ResultActivity
-import org.hamcrest.CoreMatchers
+import com.judokit.android.examples.MainActivity
+import com.judokit.android.examples.feature.featurelist.FEATURE_LIST_TAG
+import com.judokit.android.examples.feature.featurelist.SETTINGS_ACTION_TAG
+import com.judokit.android.examples.feature.result.RESULT_LIST_TAG
+import com.judokit.android.examples.feature.result.resultItemTag
 import org.hamcrest.CoreMatchers.allOf
 import org.hamcrest.CoreMatchers.containsString
-import org.hamcrest.CoreMatchers.startsWith
 import org.hamcrest.Matchers
 import com.chuckerteam.chucker.R as ChuckerR
-import com.judokit.android.examples.R as Examples
 import com.judopay.judokit.android.R as SDK
+
+const val COMPOSE_WAIT_MILLIS = 10_000L
 
 private val context = InstrumentationRegistry.getInstrumentation().targetContext
 private val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context)
@@ -70,32 +87,73 @@ fun clickCompleteOn3DS2Screen() {
 }
 
 /*
+ * Scroll the demo feature list to the feature labelled [label] and open it
+ */
+fun ComposeTestRule.clickFeature(label: String) {
+    waitUntil(COMPOSE_WAIT_MILLIS) { onAllNodesWithTag(FEATURE_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithTag(FEATURE_LIST_TAG).performScrollToNode(hasText(label))
+    onNodeWithText(label).performClick()
+}
+
+/*
+ * Wait for, then assert, a node with [text] in any Compose screen, e.g. a snackbar
+ */
+fun ComposeTestRule.assertTextDisplayed(text: String) {
+    waitUntil(COMPOSE_WAIT_MILLIS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithText(text).assertIsDisplayed()
+}
+
+/*
+ * Assert that the result screen lists an item whose texts include [text]
+ */
+fun ComposeTestRule.assertResultContains(text: String) {
+    waitUntil(COMPOSE_WAIT_MILLIS) { onAllNodesWithTag(RESULT_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithTag(RESULT_LIST_TAG).performScrollToNode(hasText(text))
+    onNodeWithText(text).assertIsDisplayed()
+}
+
+/*
  * Assert receipt object values
  */
-fun assertReceiptObject(
+fun ComposeTestRule.assertReceiptObject(
     message: String,
     receiptId: String,
     result: String,
     type: String,
 ) {
-    awaitActivityThenRun(ResultActivity::class.java.name) {
-        onView(withId(SDK.id.recyclerView))
-            .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(9))
-            .check(matches(ViewMatchers.hasDescendant(withText(startsWith(message)))))
+    awaitActivityThenRun(MainActivity::class.java.name) {
+        waitUntil(COMPOSE_WAIT_MILLIS) { onAllNodesWithTag(RESULT_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
 
-        onView(withId(SDK.id.recyclerView))
-            .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(14))
-            .check(matches(ViewMatchers.hasDescendant(withText(CoreMatchers.not(receiptId)))))
-
-        onView(withId(SDK.id.recyclerView))
-            .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(15))
-            .check(matches(ViewMatchers.hasDescendant(withText(result))))
-
-        onView(withId(SDK.id.recyclerView))
-            .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(16))
-            .check(matches(ViewMatchers.hasDescendant(withText(type))))
+        assertResultItem(9, hasTextStartingWith(message))
+        assertResultItem(14, hasTextOtherThan(receiptId))
+        assertResultItem(15, hasText(result))
+        assertResultItem(16, hasText(type))
     }
 }
+
+private fun ComposeTestRule.assertResultItem(
+    index: Int,
+    matcher: SemanticsMatcher,
+) {
+    onNodeWithTag(RESULT_LIST_TAG).performScrollToIndex(index)
+    onNodeWithTag(resultItemTag(index)).assert(matcher)
+}
+
+private fun hasTextStartingWith(prefix: String) =
+    SemanticsMatcher("has a text starting with '$prefix'") { node ->
+        node.config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .any { it.text.startsWith(prefix) }
+    }
+
+private fun hasTextOtherThan(text: String) =
+    SemanticsMatcher("has a text other than '$text'") { node ->
+        node.config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .any { it.text != text }
+    }
 
 /*
  * Fill card payment sheet
@@ -122,7 +180,7 @@ fun fillTextField(
     doOnView(withId(textFieldId), clearText(), typeText(text))
 }
 
-fun updateRecommendationUrlWith(suffix: String) {
+fun ComposeTestRule.updateRecommendationUrlWith(suffix: String) {
     val recommendationURL = TestConfig.recommendationUrl
     sharedPrefs
         .edit()
@@ -130,8 +188,7 @@ fun updateRecommendationUrlWith(suffix: String) {
             putString("recommendation_url", recommendationURL + suffix)
         }.commit()
 
-    onView(withId(Examples.id.action_settings))
-        .perform(click())
+    onNodeWithTag(SETTINGS_ACTION_TAG).performClick()
 
     onView(withText("Generate payment session"))
         .perform(click())

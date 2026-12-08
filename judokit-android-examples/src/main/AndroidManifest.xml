@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".ExampleApplication"
         android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -23,40 +24,27 @@
         android:theme="@style/Theme.DemoApp"
         tools:ignore="GoogleAppIndexingWarning">
         <activity
-            android:name=".feature.tokenpayments.TokenPaymentsActivity"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name="com.judokit.android.examples.feature.noui.DemoNoUiPaymentActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name="com.judokit.android.examples.result.ResultActivity"
-            android:exported="false"
-            android:theme="@style/Theme.DemoApp"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name="com.judokit.android.examples.settings.SettingsActivity"
-            android:exported="false"
-            android:label="@string/title_settings"
-            android:parentActivityName="com.judokit.android.examples.feature.DemoFeatureListActivity"
-            android:theme="@style/Theme.DemoApp"
-            android:windowSoftInputMode="adjustResize" >
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="com.judokit.android.examples.feature.DemoFeatureListActivity" />
-        </activity>
-        <activity
-            android:name="com.judokit.android.examples.feature.DemoFeatureListActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.DemoApp"
-            android:windowSoftInputMode="adjustResize" >
+            android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The launcher Activity's previous name, kept so scripts that start it by name still work. -->
+        <activity-alias
+            android:name=".feature.DemoFeatureListActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
+
+        <activity
+            android:name=".feature.noui.DemoNoUiPaymentActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"

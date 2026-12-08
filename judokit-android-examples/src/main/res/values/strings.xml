@@ -30,13 +30,14 @@
     <string name="feature_subtitle_server_to_server_payment_methods">with default Server-to-Server payment methods</string>
 
     <string name="feature_title_get_transaction_details">Get transaction details</string>
+    <string name="get_transaction_receipt_id_hint">Enter receipt ID</string>
     <string name="feature_subtitle_get_transaction_details">Get transaction for receipt ID</string>
 
     <string name="title_settings">Settings</string>
+    <string name="three_ds_ui_customisation_title">UI customization</string>
 
     <!-- Preference Titles -->
     <string name="api_header">API Configurations</string>
-    <string name="network_timeouts_header">Network timeouts (seconds)</string>
     <string name="amount_header">Amount</string>
     <string name="address_header">Address</string>
     <string name="others_header">Others</string>
@@ -114,7 +115,6 @@
     <string name="payment_methods_summary">Payment methods you want to support</string>
 
     <string name="dialog_error_title">Error</string>
-    <string name="dialog_success_title">Success</string>
     <string name="dialog_button_ok">Ok</string>
 
     <string name="primary_account_details_header">Primary account details</string>
@@ -275,7 +275,6 @@
     <string name="create_card_token">Create card token</string>
     <string name="token_payment">Token payment</string>
     <string name="preauth_token_payment">PreAuth token payment</string>
-    <string name="token_payment_description">To make a token or preauth token payment, first you have to create a card token</string>
 
     <string name="recommendation_feature_settings_header">Recommendation Feature</string>
     <string name="is_recommendation_feature_encryption_enabled_title">Enable Recommendation</string>
@@ -342,6 +341,7 @@
 
     <string name="import_settings">Import Settings</string>
     <string name="export_settings">Export Settings</string>
+    <string name="settings_more_options">More options</string>
     <string name="import_settings_title">Import Settings from JSON</string>
     <string name="import_settings_hint">Paste JSON here…</string>
     <string name="import_action">Import</string>

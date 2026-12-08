@@ -4,25 +4,20 @@ import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.preference.PreferenceManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.action.ViewActions.clearText
 import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.scrollTo
-import androidx.test.espresso.action.ViewActions.swipeUp
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.contrib.RecyclerViewActions
 import androidx.test.espresso.matcher.ViewMatchers
-import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -32,9 +27,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import com.judokit.android.examples.feature.DemoFeatureListActivity
-import com.judokit.android.examples.feature.tokenpayments.TokenPaymentsActivity
-import com.judokit.android.examples.result.ResultActivity
+import com.judokit.android.examples.MainActivity
+import com.judokit.android.examples.feature.tokenpayments.TOKEN_PAYMENTS_TAG
 import com.judokit.android.examples.test.card.BillingInfo.INVALID_ADDRESS_LABEL
 import com.judokit.android.examples.test.card.BillingInfo.INVALID_CITY_LABEL
 import com.judokit.android.examples.test.card.BillingInfo.INVALID_EMAIL_LABEL
@@ -95,7 +89,7 @@ class CardPaymentTest {
     }
 
     @get:Rule
-    val activityRule = ActivityScenarioRule(DemoFeatureListActivity::class.java)
+    val activityRule = ActivityScenarioRule(MainActivity::class.java)
 
     @get:Rule
     val composeTestRule = createEmptyComposeRule()
@@ -127,8 +121,7 @@ class CardPaymentTest {
 
     @Test
     fun testValidCardDetailsInputSubmitButton() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -143,22 +136,20 @@ class CardPaymentTest {
 
     @Test
     fun testCancelledTransactionErrorPopupShouldBeDisplayed() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         onView(withText(CANCEL_BUTTON))
             .perform(click())
 
         Thread.sleep(500)
 
-        onView(withText(CANCELLED_PAYMENT_TOAST)).check(matches(isDisplayed()))
+        composeTestRule.assertTextDisplayed(CANCELLED_PAYMENT_TOAST)
     }
 
     @SmokeTest
     @Test
     fun testSuccessfulTransaction() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -175,13 +166,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
     }
 
     @Test
     fun testDeclinedTransaction() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -198,13 +188,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject("", "", DECLINED, PAYMENT)
+        composeTestRule.assertReceiptObject("", "", DECLINED, PAYMENT)
     }
 
     @Test
     fun testFailedTransaction() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             "4111 1111 1111 1111",
@@ -219,13 +208,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject("The gateway reported an error", "", ERROR, PAYMENT)
+        composeTestRule.assertReceiptObject("The gateway reported an error", "", ERROR, PAYMENT)
     }
 
     @Test
     fun testCancel3DS2ChallengeScreen() {
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -244,17 +232,14 @@ class CardPaymentTest {
                 .perform(click())
         }
 
-        awaitActivityThenRun(ResultActivity::class.java.name) {
-            onView(withId(R.id.recyclerView))
-                .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(2))
-                .check(matches(hasDescendant(withText(THREE_DS_AUTH_FAILED_MSG))))
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.assertResultContains(THREE_DS_AUTH_FAILED_MSG)
         }
     }
 
     @Test
     fun testSuccessfulPreauthTransaction() {
-        onView(withText(PREAUTH_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PREAUTH_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -269,13 +254,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PRE_AUTH)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PRE_AUTH)
     }
 
     @Test
     fun testSuccessfulCheckCardTransaction() {
-        onView(withText(CHECK_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(CHECK_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -290,17 +274,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, CHECK_CARD)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, CHECK_CARD)
     }
 
     @Test
     fun testSuccessfulTokenPayment() {
-        onView(withId(R.id.recyclerView))
-            .perform(swipeUp())
-
-        onView(withText(TOKEN_PAYMENTS_LABEL))
-            .perform(scrollTo())
-            .perform(click())
+        composeTestRule.clickFeature(TOKEN_PAYMENTS_LABEL)
 
         composeTestRule
             .onNodeWithText("TOKENIZE A NEW CARD")
@@ -320,7 +299,10 @@ class CardPaymentTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        awaitActivityThenRun(TokenPaymentsActivity::class.java.name) {
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.waitUntil(COMPOSE_WAIT_MILLIS) {
+                composeTestRule.onAllNodesWithTag(TOKEN_PAYMENTS_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
             composeTestRule
                 .onNodeWithText("Security code")
                 .assertIsEnabled()
@@ -336,17 +318,12 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
     }
 
     @Test
     fun testSuccessfulTokenPreauth() {
-        onView(withId(R.id.recyclerView))
-            .perform(swipeUp())
-
-        onView(withText(TOKEN_PAYMENTS_LABEL))
-            .perform(scrollTo())
-            .perform(click())
+        composeTestRule.clickFeature(TOKEN_PAYMENTS_LABEL)
 
         composeTestRule
             .onNodeWithText("TOKENIZE A NEW CARD")
@@ -366,7 +343,10 @@ class CardPaymentTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        awaitActivityThenRun(TokenPaymentsActivity::class.java.name) {
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.waitUntil(COMPOSE_WAIT_MILLIS) {
+                composeTestRule.onAllNodesWithTag(TOKEN_PAYMENTS_TAG).fetchSemanticsNodes().isNotEmpty()
+            }
             composeTestRule
                 .onNodeWithText("Security code")
                 .assertIsEnabled()
@@ -382,7 +362,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PRE_AUTH)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PRE_AUTH)
     }
 
     @Test
@@ -393,9 +373,7 @@ class CardPaymentTest {
                 putString("challenge_request_indicator", CHALLENGE_NO_PREFERENCE)
             }.commit()
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .check(matches(isEnabled()))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -408,7 +386,7 @@ class CardPaymentTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
     }
 
     @Test
@@ -419,9 +397,7 @@ class CardPaymentTest {
                 putString("challenge_request_indicator", CHALLENGE_NO_PREFERENCE)
             }.commit()
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .check(matches(isEnabled()))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -434,7 +410,7 @@ class CardPaymentTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
     }
 
     @Test
@@ -445,9 +421,7 @@ class CardPaymentTest {
                 putString("challenge_request_indicator", CHALLENGE_NO_PREFERENCE)
             }.commit()
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .check(matches(isEnabled()))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -460,10 +434,8 @@ class CardPaymentTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        awaitActivityThenRun(ResultActivity::class.java.name) {
-            onView(withId(R.id.recyclerView))
-                .perform(RecyclerViewActions.scrollToPosition<RecyclerView.ViewHolder>(2))
-                .check(matches(hasDescendant(withText(THREE_DS_AUTH_FAILED_MSG))))
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.assertResultContains(THREE_DS_AUTH_FAILED_MSG)
         }
     }
 
@@ -475,8 +447,7 @@ class CardPaymentTest {
                 putBoolean("should_payment_methods_verify_security_code", true)
             }.commit()
 
-        onView(withText(PAYMENT_METHODS_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAYMENT_METHODS_LABEL)
 
         Thread.sleep(1000)
 
@@ -510,7 +481,7 @@ class CardPaymentTest {
 
             clickCompleteOn3DS2Screen()
 
-            assertReceiptObject("", "", SUCCESS, PAYMENT)
+            composeTestRule.assertReceiptObject("", "", SUCCESS, PAYMENT)
         } catch (e: NoMatchingViewException) {
             onView(withId(R.id.payButton))
                 .perform(click())
@@ -524,7 +495,7 @@ class CardPaymentTest {
 
             clickCompleteOn3DS2Screen()
 
-            assertReceiptObject("", "", SUCCESS, PAYMENT)
+            composeTestRule.assertReceiptObject("", "", SUCCESS, PAYMENT)
         }
     }
 
@@ -536,11 +507,7 @@ class CardPaymentTest {
                 putBoolean("should_payment_methods_verify_security_code", true)
             }.commit()
 
-        onView(withId(R.id.recyclerView))
-            .perform(swipeUp())
-
-        onView(withText(PREAUTH_METHODS_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PREAUTH_METHODS_LABEL)
 
         Thread.sleep(1000)
 
@@ -574,7 +541,7 @@ class CardPaymentTest {
 
             clickCompleteOn3DS2Screen()
 
-            assertReceiptObject("", "", SUCCESS, PRE_AUTH)
+            composeTestRule.assertReceiptObject("", "", SUCCESS, PRE_AUTH)
         } catch (e: NoMatchingViewException) {
             onView(withId(R.id.payButton))
                 .perform(click())
@@ -588,14 +555,13 @@ class CardPaymentTest {
 
             clickCompleteOn3DS2Screen()
 
-            assertReceiptObject("", "", SUCCESS, PRE_AUTH)
+            composeTestRule.assertReceiptObject("", "", SUCCESS, PRE_AUTH)
         }
     }
 
     @Test
     fun testUserCanSuccessfullyRemoveCardInPaymentMethods() {
-        onView(withText(PAYMENT_METHODS_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAYMENT_METHODS_LABEL)
 
         Thread.sleep(5000)
 
@@ -638,8 +604,7 @@ class CardPaymentTest {
     fun testSuccessfulPaymentWithBillingDetails() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -669,7 +634,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
 
         toggleBillingInfoSetting(false)
     }
@@ -678,8 +643,7 @@ class CardPaymentTest {
     fun testUKPostCodeValidation() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -716,8 +680,7 @@ class CardPaymentTest {
     fun testUSPostCodeValidation() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -754,8 +717,7 @@ class CardPaymentTest {
     fun testCAPostCodeValidation() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -792,8 +754,7 @@ class CardPaymentTest {
     fun testBillingFieldsInputValidation() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -853,8 +814,7 @@ class CardPaymentTest {
                 putString("challenge_request_indicator", CHALLENGE_NO_PREFERENCE)
                 putString("sca_exemption", SCA_LOW_VALUE)
             }.commit()
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -871,7 +831,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(CARD_DECLINED_CV2_MSG, "", DECLINED, PAYMENT)
+        composeTestRule.assertReceiptObject(CARD_DECLINED_CV2_MSG, "", DECLINED, PAYMENT)
     }
 
     @Test
@@ -882,8 +842,7 @@ class CardPaymentTest {
                 putString("challenge_request_indicator", CHALLENGE_NO_PREFERENCE)
                 putString("sca_exemption", SCA_LOW_VALUE)
             }.commit()
-        onView(withText(PREAUTH_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PREAUTH_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -900,7 +859,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(CARD_DECLINED_CV2_MSG, "", DECLINED, PRE_AUTH)
+        composeTestRule.assertReceiptObject(CARD_DECLINED_CV2_MSG, "", DECLINED, PRE_AUTH)
     }
 
     @Test
@@ -911,8 +870,7 @@ class CardPaymentTest {
                 putBoolean("is_primary_account_details_enabled", true)
             }.commit()
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -936,8 +894,7 @@ class CardPaymentTest {
     fun testIndiaStateField() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -968,7 +925,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
 
         toggleBillingInfoSetting(false)
     }
@@ -977,8 +934,7 @@ class CardPaymentTest {
     fun testChinaStateField() {
         toggleBillingInfoSetting(true)
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -1009,7 +965,7 @@ class CardPaymentTest {
 
         clickCompleteOn3DS2Screen()
 
-        assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
+        composeTestRule.assertReceiptObject(AUTH_CODE_PREFIX, "", SUCCESS, PAYMENT)
 
         toggleBillingInfoSetting(false)
     }

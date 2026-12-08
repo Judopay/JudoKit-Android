@@ -1,10 +1,13 @@
 package com.judokit.android.examples.feature.noui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.judokit.android.examples.ui.common.mainViewModelScope
 import com.judopay.judokit.android.Judo
 import com.judopay.judokit.android.model.JudoPaymentResult
 import com.judopay.judokit.android.model.TransactionDetails
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,14 +15,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-sealed class ActivityState {
-    object Idle : ActivityState()
+/** Which transaction, if any, is in progress. */
+sealed interface DemoNoUiPaymentUiState {
+    data object Idle : DemoNoUiPaymentUiState
 
-    object PayWithCard : ActivityState()
+    data object PayWithCard : DemoNoUiPaymentUiState
 
-    object PreAuthWithCard : ActivityState()
+    data object PreAuthWithCard : DemoNoUiPaymentUiState
 
-    object CheckCard : ActivityState()
+    data object CheckCard : DemoNoUiPaymentUiState
 }
 
 data class CardInputState(
@@ -29,90 +33,116 @@ data class CardInputState(
     val securityNumber: String = "543",
 )
 
-private fun buildTransactionDetails(
-    judo: Judo,
-    cardInput: CardInputState,
-): TransactionDetails =
-    TransactionDetails
-        .Builder()
-        .setEmail(judo.emailAddress)
-        .setCountryCode(judo.address?.countryCode.toString())
-        .setPhoneCountryCode(judo.phoneCountryCode)
-        .setMobileNumber(judo.mobileNumber)
-        .setAddressLine1(judo.address?.line1)
-        .setAddressLine2(judo.address?.line2)
-        .setAddressLine3(judo.address?.line3)
-        .setCity(judo.address?.town)
-        .setPostalCode(judo.address?.postCode)
-        .setAdministrativeDivision(judo.address?.state)
-        .setCardNumber(cardInput.cardNumber)
-        .setExpirationDate(cardInput.expirationDate)
-        .setCardHolderName(cardInput.cardholderName)
-        .setSecurityNumber(cardInput.securityNumber)
-        .build()
+sealed interface DemoNoUiPaymentUiIntent {
+    data class PaymentClicked(
+        val cardInput: CardInputState,
+    ) : DemoNoUiPaymentUiIntent
 
-/** A transaction the Activity should start on its [com.judopay.judokit.android.JudoCardTransactionClient]. */
-sealed class TransactionRequest {
-    abstract val details: TransactionDetails
+    data class PreAuthClicked(
+        val cardInput: CardInputState,
+    ) : DemoNoUiPaymentUiIntent
+
+    data class CheckClicked(
+        val cardInput: CardInputState,
+    ) : DemoNoUiPaymentUiIntent
+
+    data class ResultReceived(
+        val result: JudoPaymentResult,
+    ) : DemoNoUiPaymentUiIntent
+}
+
+sealed interface DemoNoUiPaymentUiEffect {
+    /** Start [request] on the Activity's [com.judopay.judokit.android.JudoCardTransactionClient]. */
+    data class StartTransaction(
+        val request: TransactionRequest,
+    ) : DemoNoUiPaymentUiEffect
+
+    /** The transaction finished: return [result] to the screen that opened this one. */
+    data class Finish(
+        val result: JudoPaymentResult,
+    ) : DemoNoUiPaymentUiEffect
+}
+
+/** A transaction to start on the [com.judopay.judokit.android.JudoCardTransactionClient]. */
+sealed interface TransactionRequest {
+    val details: TransactionDetails
 
     data class Payment(
         override val details: TransactionDetails,
-    ) : TransactionRequest()
+    ) : TransactionRequest
 
     data class PreAuth(
         override val details: TransactionDetails,
-    ) : TransactionRequest()
+    ) : TransactionRequest
 
     data class Check(
         override val details: TransactionDetails,
-    ) : TransactionRequest()
+    ) : TransactionRequest
 }
+
+/** The UI state that [intent] leads to. */
+internal fun reduce(intent: DemoNoUiPaymentUiIntent): DemoNoUiPaymentUiState =
+    when (intent) {
+        is DemoNoUiPaymentUiIntent.PaymentClicked -> DemoNoUiPaymentUiState.PayWithCard
+        is DemoNoUiPaymentUiIntent.PreAuthClicked -> DemoNoUiPaymentUiState.PreAuthWithCard
+        is DemoNoUiPaymentUiIntent.CheckClicked -> DemoNoUiPaymentUiState.CheckCard
+        is DemoNoUiPaymentUiIntent.ResultReceived -> DemoNoUiPaymentUiState.Idle
+    }
 
 /**
  * The [com.judopay.judokit.android.JudoCardTransactionClient] is bound to the Activity (it registers
- * the 3DS2 challenge launcher), so the Activity owns it: this ViewModel only asks it to start a
- * transaction via [transactionRequest] and receives the outcome via [onResult].
+ * the 3DS2 challenge launcher), so the Activity owns it: this ViewModel asks it to start a
+ * transaction with [DemoNoUiPaymentUiEffect.StartTransaction] and receives the outcome as
+ * [DemoNoUiPaymentUiIntent.ResultReceived].
  */
 class DemoNoUiPaymentViewModel(
     private val judo: Judo,
-) : ViewModel() {
-    private val _uiState = MutableStateFlow<ActivityState>(ActivityState.Idle)
-    val uiState: StateFlow<ActivityState> = _uiState.asStateFlow()
-
-    private val _transactionRequest = Channel<TransactionRequest>(Channel.BUFFERED)
-    val transactionRequest: Flow<TransactionRequest> = _transactionRequest.receiveAsFlow()
+    coroutineScope: CoroutineScope = mainViewModelScope(),
+) : ViewModel(coroutineScope) {
+    private val _uiState = MutableStateFlow<DemoNoUiPaymentUiState>(DemoNoUiPaymentUiState.Idle)
+    val uiState: StateFlow<DemoNoUiPaymentUiState> = _uiState.asStateFlow()
 
     // A Channel rather than a SharedFlow: after process death the result can arrive while the
     // Activity is only CREATED and not yet collecting, and must not be dropped.
-    private val _paymentResult = Channel<JudoPaymentResult>(Channel.BUFFERED)
-    val paymentResult: Flow<JudoPaymentResult> = _paymentResult.receiveAsFlow()
+    private val _effects = Channel<DemoNoUiPaymentUiEffect>(Channel.BUFFERED)
+    val effects: Flow<DemoNoUiPaymentUiEffect> = _effects.receiveAsFlow()
 
     val initialCardInput = CardInputState()
 
-    fun payment(cardInput: CardInputState) {
-        _uiState.value = ActivityState.PayWithCard
-        _transactionRequest.trySend(TransactionRequest.Payment(buildTransactionDetails(judo, cardInput)))
+    fun onIntent(intent: DemoNoUiPaymentUiIntent) {
+        _uiState.value = reduce(intent)
+        _effects.trySend(
+            when (intent) {
+                is DemoNoUiPaymentUiIntent.PaymentClicked -> start(TransactionRequest.Payment(transactionDetails(intent.cardInput)))
+                is DemoNoUiPaymentUiIntent.PreAuthClicked -> start(TransactionRequest.PreAuth(transactionDetails(intent.cardInput)))
+                is DemoNoUiPaymentUiIntent.CheckClicked -> start(TransactionRequest.Check(transactionDetails(intent.cardInput)))
+                is DemoNoUiPaymentUiIntent.ResultReceived -> DemoNoUiPaymentUiEffect.Finish(intent.result)
+            },
+        )
     }
 
-    fun preAuth(cardInput: CardInputState) {
-        _uiState.value = ActivityState.PreAuthWithCard
-        _transactionRequest.trySend(TransactionRequest.PreAuth(buildTransactionDetails(judo, cardInput)))
-    }
+    private fun start(request: TransactionRequest) = DemoNoUiPaymentUiEffect.StartTransaction(request)
 
-    fun check(cardInput: CardInputState) {
-        _uiState.value = ActivityState.CheckCard
-        _transactionRequest.trySend(TransactionRequest.Check(buildTransactionDetails(judo, cardInput)))
-    }
+    private fun transactionDetails(cardInput: CardInputState): TransactionDetails =
+        TransactionDetails
+            .Builder()
+            .setEmail(judo.emailAddress)
+            .setCountryCode(judo.address?.countryCode.toString())
+            .setPhoneCountryCode(judo.phoneCountryCode)
+            .setMobileNumber(judo.mobileNumber)
+            .setAddressLine1(judo.address?.line1)
+            .setAddressLine2(judo.address?.line2)
+            .setAddressLine3(judo.address?.line3)
+            .setCity(judo.address?.town)
+            .setPostalCode(judo.address?.postCode)
+            .setAdministrativeDivision(judo.address?.state)
+            .setCardNumber(cardInput.cardNumber)
+            .setExpirationDate(cardInput.expirationDate)
+            .setCardHolderName(cardInput.cardholderName)
+            .setSecurityNumber(cardInput.securityNumber)
+            .build()
 
-    fun onResult(result: JudoPaymentResult) {
-        _uiState.value = ActivityState.Idle
-        _paymentResult.trySend(result)
-    }
-
-    class Factory(
-        private val judo: Judo,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = DemoNoUiPaymentViewModel(judo) as T
+    companion object {
+        fun factory(judo: Judo) = viewModelFactory { initializer { DemoNoUiPaymentViewModel(judo) } }
     }
 }

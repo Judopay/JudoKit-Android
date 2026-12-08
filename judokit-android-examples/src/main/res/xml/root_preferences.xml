@@ -49,7 +49,7 @@
             app:summary="@string/is_payment_session_enabled_summary"
             app:title="@string/is_payment_session_enabled_title" />
 
-        <com.judokit.android.examples.settings.fragments.CustomPreference
+        <com.judokit.android.examples.feature.settings.pages.CustomPreference
             app:iconSpaceReserved="false"
             app:dependency="is_payment_session_enabled"
             android:layout="@layout/layout_generate_payment_session"
@@ -180,10 +180,10 @@
             app:title="@string/three_ds2_protocol_message_version_title" />
 
         <Preference
-            app:fragment="com.judokit.android.examples.settings.fragments.ThreeDSSDKUICustomisationFragment"
+            app:fragment="com.judokit.android.examples.feature.settings.pages.ThreeDSSDKUICustomisationFragment"
             app:iconSpaceReserved="false"
             app:summary="Customise UI elements of the challenge screen"
-            app:title="UI customization" />
+            app:title="@string/three_ds_ui_customisation_title" />
 
         <Preference
             app:iconSpaceReserved="false"
@@ -374,7 +374,7 @@
         app:title="@string/google_pay_header">
 
         <Preference
-            app:fragment="com.judokit.android.examples.settings.fragments.GooglePaySettingsFragment"
+            app:fragment="com.judokit.android.examples.feature.settings.pages.GooglePaySettingsFragment"
             app:iconSpaceReserved="false"
             app:summary="@string/google_pay_settings_summary"
             app:title="@string/google_pay_configuration_title" />
@@ -487,13 +487,13 @@
         app:iconSpaceReserved="false"
         app:title="@string/sdk_info_header">
 
-        <com.judokit.android.examples.settings.preferences.SDKInfoPreference
+        <com.judokit.android.examples.feature.settings.preferences.SDKInfoPreference
             app:enableCopying="true"
             app:iconSpaceReserved="false"
             app:key="sdk_version"
             app:title="@string/sdk_version_title" />
 
-        <com.judokit.android.examples.settings.preferences.SDKInfoPreference
+        <com.judokit.android.examples.feature.settings.preferences.SDKInfoPreference
             app:enableCopying="true"
             app:iconSpaceReserved="false"
             app:key="judo_api_version"
