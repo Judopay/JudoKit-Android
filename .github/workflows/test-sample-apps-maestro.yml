@@ -30,5 +30,7 @@ jobs:
     uses: Judopay/github-actions/.github/workflows/android-test-sample-apps-maestro.yml@master
     secrets: inherit
     with:
+      # Named, so a run called from another repo still tests this app.
+      sdk_repository: Judopay/JudoKit-Android
       include_tags: ${{ inputs.include_tags }}
       exclude_tags: ${{ inputs.exclude_tags }}
