@@ -41,7 +41,7 @@ uiTestManifest = "1.11.4"
 testRunner = "1.7.0"
 
 nexusPublish = "2.0.0"
-dokka = "2.2.0"
+dokka = "2.3.1"
 detekt = "1.23.8"
 kover = "0.9.11"
 ktlint = "14.2.0"
@@ -53,6 +53,9 @@ firebaseBom = "34.19.0"
 googleServices = "4.5.0"
 crashlytics = "3.0.8"
 material3Android = "1.4.0"
+# Pinned on the lint classpath only (androidLintTool). AGP 9.5.x ships 1.80.2, affected by
+# CVE-2026-8763 (fixed in 1.85). Remove once AGP brings 1.85+ (AGP 9.6 uses 1.86).
+bouncycastle = "1.86"
 
 [libraries]
 # judokit-android
