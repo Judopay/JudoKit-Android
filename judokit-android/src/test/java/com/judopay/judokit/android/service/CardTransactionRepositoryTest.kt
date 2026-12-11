@@ -39,11 +39,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
 import retrofit2.Call
 import retrofit2.await
 
@@ -442,6 +445,43 @@ internal class CardTransactionRepositoryTest {
                 assertEquals(expectedPaymentResult, result)
                 assertEquals(
                     Complete3DS2Request("2.2.0", "123", runtimeErrorChallengeStatus("Missing threeDSServerTransID")),
+                    request.captured,
+                )
+            }
+
+        @DisplayName("When the cReq is missing, then the challenge isn't run and complete3ds2 is called with a RuntimeError status")
+        @ParameterizedTest
+        @NullAndEmptySource
+        fun completesWithoutChallengeWhenCReqIsMissing(cReq: String?) =
+            runTest {
+                val request = slot<Complete3DS2Request>()
+                val receiptWithoutCReq =
+                    Receipt(
+                        receiptId = "receipt-1",
+                        message = "Issuer ACS has responded with a Challenge URL",
+                        cReq = cReq,
+                    )
+                val paymentCall: Call<JudoApiCallResult<Receipt>> = mockk(relaxed = true)
+                every { judoApiService.payment(any()) } returns paymentCall
+                coEvery { paymentCall.await() } returns JudoApiCallResult.Success(receiptWithoutCReq)
+                every { judo.threeDSTwoMessageVersion } returns "2.1.0"
+                every { judoApiService.complete3ds2("receipt-1", capture(request)) } returns completeCall
+                var challengeRun = false
+
+                val result =
+                    sut.payment(details) {
+                        challengeRun = true
+                        "Completed"
+                    }
+
+                assertFalse(challengeRun)
+                assertEquals(expectedPaymentResult, result)
+                assertEquals(
+                    Complete3DS2Request(
+                        "2.1.0",
+                        "123",
+                        "RuntimeError|errorCode=INVALID_CREQ|errorMessage=The cReq is missing or malformed.",
+                    ),
                     request.captured,
                 )
             }

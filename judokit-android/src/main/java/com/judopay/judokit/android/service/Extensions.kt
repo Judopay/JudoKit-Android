@@ -81,7 +81,10 @@ internal fun ProtocolErrorEvent.toFormattedEventString(): String = formatProtoco
 internal fun RuntimeErrorEvent.toFormattedEventString(): String = formatRuntimeError(errorCode, errorMessage)
 
 /** The `threeDSSDKChallengeStatus` string for a challenge that could not run at all. */
-internal fun runtimeErrorChallengeStatus(errorMessage: String): String = formatRuntimeError(null, errorMessage)
+internal fun runtimeErrorChallengeStatus(
+    errorMessage: String,
+    errorCode: String? = null,
+): String = formatRuntimeError(errorCode, errorMessage)
 
 /**
  * Formats a [ChallengeActivityResult] into the same `threeDSSDKChallengeStatus` string the

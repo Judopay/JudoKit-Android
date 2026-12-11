@@ -13,9 +13,13 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 import java.util.Date
 
@@ -417,21 +421,99 @@ internal class ReceiptTest {
     @Nested
     @DisplayName("getCReqParameters edge cases")
     inner class GetCReqParametersEdgeCases {
-        @DisplayName("getCReqParameters returns partial nulls when JSON fields are missing")
-        @Test
-        fun getCReqParametersHandlesMissingJsonFields() {
+        private val validJson =
+            """{"messageType":"CReq","messageVersion":"2.2.0","threeDSServerTransID":"srv-id","acsTransID":"acs-id"}"""
+
+        @BeforeEach
+        fun setUp() {
+            // Delegates to the strict JDK decoder, which rejects the base64url alphabet.
             mockkStatic(Base64::class)
-            try {
-                val json = """{"messageType":"CReq","messageVersion":"2.1.0"}"""
-                every { Base64.decode(any<String>(), any()) } returns json.toByteArray()
-                val params = Receipt(cReq = "dummybase64").getCReqParameters()
-                assertNotNull(params)
-                assertEquals("CReq", params?.messageType)
-                assertNull(params?.threeDSServerTransID)
-                assertNull(params?.acsTransID)
-            } finally {
-                unmockkStatic(Base64::class)
+            every { Base64.decode(any<String>(), any()) } answers {
+                java.util.Base64
+                    .getDecoder()
+                    .decode(firstArg<String>())
             }
+        }
+
+        private fun base64Url(json: String): String =
+            java.util.Base64
+                .getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(json.toByteArray())
+
+        @DisplayName("Given cReq is padded or unpadded, getCReqParameters decodes it")
+        @ParameterizedTest
+        @ValueSource(strings = ["", " ", "  "])
+        fun decodesEveryPadding(suffix: String) {
+            val json = validJson + suffix
+            val padded =
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(json.toByteArray())
+
+            assertEquals("srv-id", Receipt(cReq = base64Url(json)).getCReqParameters()?.threeDSServerTransID)
+            assertEquals("srv-id", Receipt(cReq = padded).getCReqParameters()?.threeDSServerTransID)
+        }
+
+        @DisplayName("Given cReq contains base64url specific characters, getCReqParameters decodes it")
+        @Test
+        fun decodesBase64UrlCharacters() {
+            val cReq = base64Url("""{"threeDSServerTransID":"~~~???>>>","acsTransID":" ~~~???>>>"}""")
+            assertTrue(cReq.contains('-'))
+            assertTrue(cReq.contains('_'))
+
+            val params = Receipt(cReq = cReq).getCReqParameters()
+
+            assertEquals("~~~???>>>", params?.threeDSServerTransID)
+            assertEquals(" ~~~???>>>", params?.acsTransID)
+        }
+
+        @DisplayName("Given cReq contains standard base64 characters, getCReqParameters decodes it")
+        @Test
+        fun decodesStandardBase64Characters() {
+            val cReq =
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString("""{"threeDSServerTransID":"~~~???>>>","acsTransID":" ~~~???>>>"}""".toByteArray())
+            assertTrue(cReq.contains('+'))
+            assertTrue(cReq.contains('/'))
+
+            assertEquals("~~~???>>>", Receipt(cReq = cReq).getCReqParameters()?.threeDSServerTransID)
+        }
+
+        @DisplayName("Given cReq has no message version, getCReqParameters still returns the parameters")
+        @Test
+        fun missingMessageVersionIsValid() {
+            val params = Receipt(cReq = base64Url("""{"threeDSServerTransID":"a","acsTransID":"b"}""")).getCReqParameters()
+
+            assertNotNull(params)
+            assertNull(params?.messageVersion)
+        }
+
+        @DisplayName("Given cReq is missing or not base64, getCReqParameters returns null")
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = ["abcde", "!@#\$"])
+        fun missingOrUndecodableCReqReturnsNull(cReq: String?) {
+            assertNull(Receipt(cReq = cReq).getCReqParameters())
+        }
+
+        @DisplayName("Given cReq has no usable transaction IDs, getCReqParameters returns null")
+        @ParameterizedTest
+        @ValueSource(
+            strings = [
+                "not json",
+                "[1, 2]",
+                "null",
+                "{}",
+                """{"threeDSServerTransID":"a"}""",
+                """{"acsTransID":"b"}""",
+                """{"threeDSServerTransID":"","acsTransID":"b"}""",
+                """{"threeDSServerTransID":"a","acsTransID":null}""",
+            ],
+        )
+        fun unusablePayloadReturnsNull(json: String) {
+            assertNull(Receipt(cReq = base64Url(json)).getCReqParameters())
         }
     }
 

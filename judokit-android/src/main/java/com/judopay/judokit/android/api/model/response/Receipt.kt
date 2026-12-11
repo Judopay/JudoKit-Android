@@ -135,16 +135,29 @@ data class CReqParameters(
     val acsTransID: String,
 )
 
+/**
+ * Decodes the base64url encoded challenge request.
+ *
+ * @return `null` if [Receipt.cReq] is missing, cannot be decoded, or does not contain the 3DS Server
+ * and ACS transaction IDs that are required to start a challenge.
+ */
 fun Receipt.getCReqParameters(): CReqParameters? =
     try {
-        Gson().fromJson(
-            String(Base64.decode(cReq, Base64.NO_WRAP)),
-            CReqParameters::class.java,
-        )
+        cReq
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { Gson().fromJson(String(Base64.decode(it.toStandardBase64(), Base64.NO_WRAP)), CReqParameters::class.java) }
+            // Gson ignores Kotlin nullability, so the IDs can be null at runtime.
+            ?.takeUnless { it.threeDSServerTransID.isNullOrEmpty() || it.acsTransID.isNullOrEmpty() }
     } catch (exception: JsonSyntaxException) {
         Log.e("getCReqParameters", exception.toString())
         null
+    } catch (exception: IllegalArgumentException) {
+        Log.e("getCReqParameters", exception.toString())
+        null
     }
+
+// Base64.URL_SAFE can't be used instead, as it doesn't decode the standard alphabet.
+private fun String.toStandardBase64() = replace('-', '+').replace('_', '/')
 
 fun Receipt.getChallengeParameters(cReqParams: CReqParameters? = getCReqParameters()): ChallengeParameters =
     ChallengeParameters(
