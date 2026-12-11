@@ -340,7 +340,8 @@ internal class CardTransactionRepository
         ): JudoPaymentResult {
             val receiptId = receipt.receiptId ?: ""
             val cReqParameters = receipt.getCReqParameters()
-            val version = cReqParameters?.messageVersion ?: judo.threeDSTwoMessageVersion
+            // Gson ignores Kotlin nullability, so messageVersion can be null at runtime (caught by ?.) as well as empty.
+            val version = cReqParameters?.messageVersion?.takeUnless { it.isEmpty() } ?: judo.threeDSTwoMessageVersion
             if (cReqParameters == null) {
                 return complete3ds2(
                     receiptId,
@@ -353,7 +354,7 @@ internal class CardTransactionRepository
             // learns how the challenge ended, as the ChallengeStatusReceiver.runtimeError path did.
             val challengeStatus =
                 try {
-                    val challengeParameters = receipt.getChallengeParameters(cReqParameters)
+                    val challengeParameters = receipt.getChallengeParameters(cReqParameters.copy(messageVersion = version))
                     runChallenge(ChallengeData(transaction, challengeParameters, directoryServerId, receiptId, version))
                 } catch (e: CancellationException) {
                     throw e

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Resources
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
+import com.google.gson.Gson
 import com.judopay.judo3ds2.service.ThreeDS2Service
 import com.judopay.judo3ds2.transaction.AuthenticationRequestParameters
 import com.judopay.judo3ds2.transaction.Transaction
@@ -13,6 +14,7 @@ import com.judopay.judo3ds2.ui.challenge.model.toChallengeExtra
 import com.judopay.judokit.android.Judo
 import com.judopay.judokit.android.api.JudoApiService
 import com.judopay.judokit.android.api.model.request.Complete3DS2Request
+import com.judopay.judokit.android.api.model.response.CReqParameters
 import com.judopay.judokit.android.api.model.response.JudoApiCallResult
 import com.judopay.judokit.android.api.model.response.Receipt
 import com.judopay.judokit.android.api.model.response.getCReqParameters
@@ -403,7 +405,7 @@ internal class CardTransactionRepositoryTest {
             every { receipt.isThreeDSecureTwoRequired } returns true
             every { receipt.receiptId } returns "receipt-1"
             every { receipt.getChallengeParameters(any()) } returns challengeParameters
-            every { receipt.getCReqParameters() } returns mockk { every { messageVersion } returns "2.2.0" }
+            every { receipt.getCReqParameters() } returns CReqParameters("CReq", "2.2.0", "srv-id", "acs-id")
             every { transaction.getAuthenticationRequestParameters() } returns authParameters
             every { authParameters.toChallengeExtra(challengeParameters, THREE_DS_TWO_MIN_TIMEOUT, any()) } returns challengeExtra
             every { judoApiService.complete3ds2(any(), any()) } returns completeCall
@@ -447,6 +449,35 @@ internal class CardTransactionRepositoryTest {
                     Complete3DS2Request("2.2.0", "123", runtimeErrorChallengeStatus("Missing threeDSServerTransID")),
                     request.captured,
                 )
+            }
+
+        @DisplayName("When the cReq has no message version, then the configured version is used for the challenge and complete3ds2")
+        @ParameterizedTest
+        @NullAndEmptySource
+        fun fallsBackToConfiguredMessageVersion(messageVersion: String?) =
+            runTest {
+                val versionJson = messageVersion?.let { ""","messageVersion":"$it"""" } ?: ""
+                val cReqParameters =
+                    Gson().fromJson(
+                        """{"messageType":"CReq","threeDSServerTransID":"srv-id","acsTransID":"acs-id"$versionJson}""",
+                        CReqParameters::class.java,
+                    )
+                val cReqForChallenge = slot<CReqParameters>()
+                val request = slot<Complete3DS2Request>()
+                every { receipt.getCReqParameters() } returns cReqParameters
+                every { receipt.getChallengeParameters(capture(cReqForChallenge)) } returns challengeParameters
+                every { judo.threeDSTwoMessageVersion } returns "2.1.0"
+                every { judoApiService.complete3ds2("receipt-1", capture(request)) } returns completeCall
+                var received: ChallengeData? = null
+
+                sut.payment(details) {
+                    received = it
+                    "Completed"
+                }
+
+                assertEquals("2.1.0", checkNotNull(received).messageVersion)
+                assertEquals("2.1.0", cReqForChallenge.captured.messageVersion)
+                assertEquals(Complete3DS2Request("2.1.0", "123", "Completed"), request.captured)
             }
 
         @DisplayName("When the cReq is missing, then the challenge isn't run and complete3ds2 is called with a RuntimeError status")
