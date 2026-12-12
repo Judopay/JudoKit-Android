@@ -82,6 +82,10 @@ internal const val THREE_DS_TWO_MIN_TIMEOUT = 5
 
 private const val SHOULD_USE_FABRICK_DS_ID = "shouldUseFabrickDsId"
 
+// Keep them in sync with JudoKit-iOS.
+private const val INVALID_CREQ_ERROR_CODE = "INVALID_CREQ"
+private const val INVALID_CREQ_ERROR_MESSAGE = "The cReq is missing or malformed."
+
 /**
  * What a [ChallengeRunner] needs to run a 3DS2 native challenge.
  *
@@ -335,12 +339,23 @@ internal class CardTransactionRepository
             runChallenge: ChallengeRunner,
         ): JudoPaymentResult {
             val receiptId = receipt.receiptId ?: ""
-            val version = receipt.getCReqParameters()?.messageVersion ?: judo.threeDSTwoMessageVersion
+            val cReqParameters = receipt.getCReqParameters()
+            // Gson ignores Kotlin nullability, so messageVersion can be null at runtime (caught by ?.) as well as empty.
+            val version = cReqParameters?.messageVersion?.takeUnless { it.isEmpty() } ?: judo.threeDSTwoMessageVersion
+            if (cReqParameters == null) {
+                return complete3ds2(
+                    receiptId,
+                    version,
+                    details.securityNumber,
+                    runtimeErrorChallengeStatus(INVALID_CREQ_ERROR_MESSAGE, INVALID_CREQ_ERROR_CODE),
+                )
+            }
             // Whatever goes wrong running the challenge, complete3ds2 is still sent so the backend
             // learns how the challenge ended, as the ChallengeStatusReceiver.runtimeError path did.
             val challengeStatus =
                 try {
-                    runChallenge(ChallengeData(transaction, receipt.getChallengeParameters(), directoryServerId, receiptId, version))
+                    val challengeParameters = receipt.getChallengeParameters(cReqParameters.copy(messageVersion = version))
+                    runChallenge(ChallengeData(transaction, challengeParameters, directoryServerId, receiptId, version))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
