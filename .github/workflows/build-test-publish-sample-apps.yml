@@ -18,10 +18,6 @@ jobs:
     secrets: inherit
     with:
       firebase_matrix_label: 'Merge to master'
-  test_sample_apps_browserstack:
-    uses: Judopay/github-actions/.github/workflows/test-sample-apps-browserstack.yml@master
-    needs: publish_sample_apps
-    secrets: inherit
   test_sample_apps_maestro:
     uses: ./.github/workflows/test-sample-apps-maestro.yml
     needs: publish_sample_apps
