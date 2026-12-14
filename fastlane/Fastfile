@@ -89,9 +89,6 @@ platform :android do
         keystore_password: ENV["ANDROID_KEYSTORE_PASSWORD"]
       )
 
-      # Required for running the instrumentation tests
-      remove_certificate_pinner(sdk_root_path: "#{@project_root_path}/judokit-android")
-
       @sample_apps.each do |app|
         @environments.select{ |env|
           !options.key?(:environment) || options[:environment] == env
@@ -104,8 +101,6 @@ platform :android do
           }) if !app.firebase_app_id(environment: env).nil?
         end
       end
-
-      restore_certificate_pinner(sdk_root_path: "#{@project_root_path}/judokit-android")
     else
       UI.user_error!("The variables required for building sample apps are not set. Cannot continue.")
     end

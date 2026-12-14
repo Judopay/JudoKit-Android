@@ -77,16 +77,6 @@ def revert_staging_environment(app:, sdk_root_path:)
   )
 end
 
-def remove_certificate_pinner(sdk_root_path:)
-  # The regex pattern to match the certificate pinner block
-  # Starts with `builder.certificatePinner(`, followed by any number of nested parentheses, and ends with a closing parenthesis
-  replace(
-    file_path: "#{sdk_root_path}/src/main/java/com/judopay/judokit/android/api/factory/JudoApiServiceFactory.kt",
-    old_string: /builder\.certificatePinner\([^()]*(?:\([^()]*(?:\([^()]*\)[^()]*)*\)[^()]*)*\)/m,
-    new_string: ''
-  )
-end
-
 def replace(file_path:, old_string:, new_string:)
   # Check if the file exists
   unless File.file?(file_path)
@@ -100,15 +90,6 @@ def replace(file_path:, old_string:, new_string:)
   File.open(file_path, "w") { |file| file.puts new_content }
 
   puts("Replaced '#{old_string}' with '#{new_string}' in #{file_path}")
-end
-
-def restore_certificate_pinner(sdk_root_path:)
-  reset_git_repo(
-    force: true,
-    files: [
-      "#{sdk_root_path}/src/main/java/com/judopay/judokit/android/api/factory/JudoApiServiceFactory.kt"
-    ]
-  )
 end
 
 def send_rest_request(url:, method:, payload:, user:, password:)
