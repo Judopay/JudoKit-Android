@@ -24,7 +24,7 @@ internal object DsCdnApiServiceFactory {
         try {
             val builder =
                 JudoTlsConfigurator
-                    .applyTls12WithPinning(OkHttpClient.Builder())
+                    .applyTls12(OkHttpClient.Builder())
                     .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     .addInterceptor(NetworkConnectivityInterceptor(context))

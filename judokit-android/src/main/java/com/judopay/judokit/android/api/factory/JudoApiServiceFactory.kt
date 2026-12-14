@@ -66,7 +66,7 @@ object JudoApiServiceFactory : ServiceFactory<JudoApiService>() {
         judo: Judo,
     ): OkHttpClient =
         try {
-            val builder = JudoTlsConfigurator.applyTls12WithPinning(OkHttpClient.Builder())
+            val builder = JudoTlsConfigurator.applyTls12(OkHttpClient.Builder())
 
             setTimeouts(builder, judo.networkTimeout)
             addInterceptors(builder, context, judo)
