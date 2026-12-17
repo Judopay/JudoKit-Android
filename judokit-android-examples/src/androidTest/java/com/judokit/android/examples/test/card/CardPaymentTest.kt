@@ -32,7 +32,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import com.judokit.android.examples.BuildConfig
 import com.judokit.android.examples.feature.DemoFeatureListActivity
 import com.judokit.android.examples.feature.tokenpayments.TokenPaymentsActivity
 import com.judokit.android.examples.result.ResultActivity
@@ -109,11 +108,11 @@ class CardPaymentTest {
         sharedPrefs
             .edit()
             .apply {
-                putString("judo_id", BuildConfig.JUDO_ID)
+                putString("judo_id", TestConfig.judoId)
                 putString("challenge_request_indicator", "CHALLENGE_AS_MANDATE")
                 putBoolean("is_payment_session_enabled", false)
-                putString("token", BuildConfig.API_TEST_TOKEN)
-                putString("secret", BuildConfig.API_TEST_SECRET)
+                putString("token", TestConfig.apiToken)
+                putString("secret", TestConfig.apiSecret)
                 putString("amount", "0.15")
                 putString("currency", "GBP")
                 putBoolean("should_ask_for_csc", false)

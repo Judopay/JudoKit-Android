@@ -1,3 +1,4 @@
+require 'shellwords'
 require './helpers'
 
 default_platform(:android)
@@ -73,12 +74,7 @@ platform :android do
     if env_vars_valid?([
       "ANDROID_SIGNING_PRIVATE_KEY",
       "ANDROID_SIGNING_CERTIFICATE",
-      "ANDROID_KEYSTORE_PASSWORD",
-      "JUDO_API_ID",
-      "JUDO_API_SECRET",
-      "JUDO_API_TOKEN",
-      "RAVELIN_MOCK_SERVER_URL",
-      "RSA_PUBLIC_KEY"
+      "ANDROID_KEYSTORE_PASSWORD"
     ])
       java_keystore_file = "#{Dir.tmpdir()}/keystore.jks"
 
@@ -151,7 +147,24 @@ platform :android do
   private_lane :test_sample_app_firebase do |options|
     if env_vars_valid?([
       "FIREBASE_TEST_RESULTS_BUCKET",
+      "JUDO_API_ID",
+      "JUDO_API_SECRET",
+      "JUDO_API_TOKEN",
+      "RAVELIN_MOCK_SERVER_URL",
+      "RSA_PUBLIC_KEY"
     ])
+      # The test credentials reach the tests as instrumentation arguments (read by TestConfig),
+      # so they are never compiled into the APKs, which CI uploads as public artifacts.
+      test_arguments = {
+        "judo_id" => ENV["JUDO_API_ID"],
+        "api_token" => ENV["JUDO_API_TOKEN"],
+        "api_secret" => ENV["JUDO_API_SECRET"],
+        "recommendation_url" => ENV["RAVELIN_MOCK_SERVER_URL"],
+        "recommendation_rsa_key" => ENV["RSA_PUBLIC_KEY"]
+      }
+      # "^;^" makes ";" the separator, so a value may contain commas (see `gcloud topic escaping`).
+      environment_variables = "^;^" + test_arguments.map { |key, value| "#{key}=#{value}" }.join(";")
+
       sh(
         "gcloud firebase test android run"\
           " --app #{@fl_output_dir}/#{options[:app].debug_apk(environment: options[:environment])}"\
@@ -171,7 +184,9 @@ platform :android do
             ].join(",")}"\
           " --timeout=30m"\
           " --num-flaky-test-attempts=1"\
-          " --async"
+          " --async"\
+          " --environment-variables #{environment_variables.shellescape}",
+        log: false
       )
     else
       UI.user_error!("The variables required for testing sample apps in Firebase are not set. Cannot continue.")

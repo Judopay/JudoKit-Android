@@ -1,6 +1,5 @@
 package com.judopay.judokit
 
-import com.android.build.api.dsl.ApplicationDefaultConfig
 import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.Project
 
@@ -13,8 +12,8 @@ internal fun Project.configureAndroidApplication(extension: ApplicationExtension
             versionCode = getVersionCode()
 
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-            addBuildConfigFields()
+            // Test credentials are not compiled into BuildConfig: the APKs are uploaded as public CI artifacts.
+            // The instrumented tests read them from instrumentation arguments at run time (see TestConfig).
         }
 
         buildFeatures {
@@ -33,11 +32,3 @@ internal fun Project.configureAndroidApplication(extension: ApplicationExtension
             }
         }
     }
-
-private fun ApplicationDefaultConfig.addBuildConfigFields() {
-    buildConfigField("String", "JUDO_ID", "\"${System.getenv("JUDO_API_ID")}\"")
-    buildConfigField("String", "API_TEST_TOKEN", "\"${System.getenv("JUDO_API_TOKEN")}\"")
-    buildConfigField("String", "API_TEST_SECRET", "\"${System.getenv("JUDO_API_SECRET")}\"")
-    buildConfigField("String", "RECOMMENDATION_URL", "\"${System.getenv("RAVELIN_MOCK_SERVER_URL")}\"")
-    buildConfigField("String", "RSA_KEY", "\"${System.getenv("RSA_PUBLIC_KEY")}\"")
-}
