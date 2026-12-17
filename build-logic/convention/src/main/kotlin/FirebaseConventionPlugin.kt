@@ -8,9 +8,17 @@ import org.gradle.kotlin.dsl.dependencies
 class FirebaseConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
-            with(pluginManager) {
-                apply("com.google.gms.google-services")
-                apply("com.google.firebase.crashlytics")
+            // google-services.json is git-ignored; fastlane writes it before building the sample
+            // apps for distribution. Without it (for example in the SDK's own CI job, which builds
+            // the sample app only to check the SDK's keep rules), build without the Firebase Gradle
+            // plugins instead of failing. The Firebase libraries stay on the classpath.
+            if (file("google-services.json").exists()) {
+                with(pluginManager) {
+                    apply("com.google.gms.google-services")
+                    apply("com.google.firebase.crashlytics")
+                }
+            } else {
+                logger.warn("$path: google-services.json not found, building without the Firebase Gradle plugins")
             }
 
             dependencies {
