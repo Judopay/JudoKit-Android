@@ -19,7 +19,6 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.chuckerteam.chucker.api.Chucker
 import com.judokit.android.examples.result.ResultActivity
-import com.judokit.android.examples.test.BuildConfig
 import org.hamcrest.CoreMatchers
 import org.hamcrest.CoreMatchers.allOf
 import org.hamcrest.CoreMatchers.containsString
@@ -124,7 +123,7 @@ fun fillTextField(
 }
 
 fun updateRecommendationUrlWith(suffix: String) {
-    val recommendationURL = BuildConfig.RECOMMENDATION_URL
+    val recommendationURL = TestConfig.recommendationUrl
     sharedPrefs
         .edit()
         .apply {

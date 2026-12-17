@@ -18,7 +18,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.judokit.android.examples.feature.DemoFeatureListActivity
 import com.judokit.android.examples.result.ResultActivity
-import com.judokit.android.examples.test.BuildConfig
 import com.judokit.android.examples.test.card.CardDetails.CARDHOLDER_NAME
 import com.judokit.android.examples.test.card.CardDetails.CARD_EXPIRY
 import com.judokit.android.examples.test.card.CardDetails.CARD_NUMBER
@@ -61,15 +60,15 @@ class RavelinIntegrationTest {
         sharedPrefs
             .edit()
             .apply {
-                putString("judo_id", BuildConfig.JUDO_ID)
+                putString("judo_id", TestConfig.judoId)
                 putBoolean("is_payment_session_enabled", true)
-                putString("token", BuildConfig.API_TEST_TOKEN)
-                putString("secret", BuildConfig.API_TEST_SECRET)
+                putString("token", TestConfig.apiToken)
+                putString("secret", TestConfig.apiSecret)
                 putString("amount", "0.15")
                 putString("currency", "GBP")
                 putBoolean("should_ask`_for_csc", false)
                 putBoolean("is_recommendation_enabled", true)
-                putString("recommendation_rsa_key", BuildConfig.RSA_KEY)
+                putString("recommendation_rsa_key", TestConfig.recommendationRsaKey)
                 putStringSet("payment_methods", setOf("CARD"))
                 putBoolean("is_address_enabled", false)
             }.commit()
