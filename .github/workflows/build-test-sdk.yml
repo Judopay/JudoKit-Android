@@ -1,6 +1,9 @@
 name: Android Build and Test SDK
 
 on:
+  push:
+    branches:
+    - master
   pull_request:
 
 jobs:
