@@ -186,7 +186,12 @@ platform :android do
           " --num-flaky-test-attempts=1"\
           " --async"\
           " --environment-variables #{environment_variables.shellescape}",
-        log: false
+        # Keeps the credentials out of the log, but also hides gcloud's output, so print that on failure.
+        log: false,
+        error_callback: lambda { |output|
+          UI.error(redact(output, secrets: test_arguments.values))
+          UI.user_error!("Could not start the Firebase tests. See the gcloud output above.")
+        }
       )
     else
       UI.user_error!("The variables required for testing sample apps in Firebase are not set. Cannot continue.")
