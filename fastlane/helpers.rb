@@ -48,6 +48,16 @@ def env_vars_valid?(var_names)
   return var_names.all? { |var_name| env_var_valid?(var_name) }
 end
 
+# Replace every secret in the text, including the single lines and the escaped form of a multi-line one
+def redact(text, secrets:)
+  secrets
+    .flat_map { |secret| [secret, secret.dump[1..-2], *secret.lines.map(&:strip)] }
+    .reject(&:empty?)
+    .uniq
+    .sort_by { |secret| -secret.length }
+    .reduce(text) { |result, secret| result.gsub(secret, "[REDACTED]") }
+end
+
 def inject_staging_environment(app:, sdk_root_path:)
   staging_hostname = ENV["STAGING_HOST_NAME"]
   if staging_hostname.nil?
