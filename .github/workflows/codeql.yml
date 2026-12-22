@@ -1,0 +1,46 @@
+name: CodeQL
+
+on:
+  push:
+    branches:
+    - master
+  pull_request:
+    branches:
+    - master
+  schedule:
+  - cron: "30 4 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - language: actions
+          build-mode: none
+        - language: java-kotlin
+          build-mode: manual
+        - language: ruby
+          build-mode: none
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v4
+      with:
+        languages: ${{ matrix.language }}
+        build-mode: ${{ matrix.build-mode }}
+    # Autobuild also builds the sample app, which needs google-services.json
+    - name: Build SDK
+      if: matrix.build-mode == 'manual'
+      run: ./gradlew --no-daemon --no-build-cache :judokit-android:assembleRelease
+    - name: Analyze
+      uses: github/codeql-action/analyze@v4
+      with:
+        category: /language:${{ matrix.language }}
