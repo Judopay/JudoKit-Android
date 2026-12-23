@@ -153,6 +153,13 @@ platform :android do
       "RAVELIN_MOCK_SERVER_URL",
       "RSA_PUBLIC_KEY"
     ])
+      # Test Lab rejected one of the values, most likely the RSA key because of its "|" ("exponent|modulus"),
+      # so the two parts are sent separately and TestConfig joins them again.
+      rsa_exponent, rsa_modulus = ENV["RSA_PUBLIC_KEY"].strip.split("|", 2)
+      if rsa_exponent.to_s.empty? || rsa_modulus.to_s.empty?
+        UI.user_error!("RSA_PUBLIC_KEY must have the format \"exponent|modulus\".")
+      end
+
       # The test credentials reach the tests as instrumentation arguments (read by TestConfig),
       # so they are never compiled into the APKs, which CI uploads as public artifacts.
       test_arguments = {
@@ -160,7 +167,8 @@ platform :android do
         "api_token" => ENV["JUDO_API_TOKEN"],
         "api_secret" => ENV["JUDO_API_SECRET"],
         "recommendation_url" => ENV["RAVELIN_MOCK_SERVER_URL"],
-        "recommendation_rsa_key" => ENV["RSA_PUBLIC_KEY"]
+        "recommendation_rsa_exponent" => rsa_exponent,
+        "recommendation_rsa_modulus" => rsa_modulus
       }
       # "^;^" makes ";" the separator, so a value may contain commas (see `gcloud topic escaping`).
       environment_variables = "^;^" + test_arguments.map { |key, value| "#{key}=#{value}" }.join(";")
@@ -189,7 +197,7 @@ platform :android do
         # Keeps the credentials out of the log, but also hides gcloud's output, so print that on failure.
         log: false,
         error_callback: lambda { |output|
-          UI.error(redact(output, secrets: test_arguments.values))
+          UI.error(redact(output, secrets: test_arguments))
           UI.user_error!("Could not start the Firebase tests. See the gcloud output above.")
         }
       )
