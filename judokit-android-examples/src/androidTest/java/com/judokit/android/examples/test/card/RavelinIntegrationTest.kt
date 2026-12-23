@@ -7,17 +7,14 @@ import androidx.preference.PreferenceManager
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import com.judokit.android.examples.feature.DemoFeatureListActivity
-import com.judokit.android.examples.result.ResultActivity
+import com.judokit.android.examples.MainActivity
 import com.judokit.android.examples.test.card.CardDetails.CARDHOLDER_NAME
 import com.judokit.android.examples.test.card.CardDetails.CARD_EXPIRY
 import com.judokit.android.examples.test.card.CardDetails.CARD_NUMBER
@@ -47,7 +44,7 @@ class RavelinIntegrationTest {
     }
 
     @get:Rule
-    val activityRule = ActivityScenarioRule(DemoFeatureListActivity::class.java)
+    val activityRule = ActivityScenarioRule(MainActivity::class.java)
 
     @get:Rule
     val composeTestRule = createEmptyComposeRule()
@@ -76,10 +73,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testPreventTransaction() {
-        updateRecommendationUrlWith("7")
+        composeTestRule.updateRecommendationUrlWith("7")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -92,17 +88,16 @@ class RavelinIntegrationTest {
             .check(matches(isEnabled()))
             .perform(click())
 
-        awaitActivityThenRun(ResultActivity::class.java.name) {
-            onView(withText(TRANSACTION_PREVENTED)).check(matches(isDisplayed()))
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.assertResultContains(TRANSACTION_PREVENTED)
         }
     }
 
     @Test
     fun testReviewWithChallengeTransaction() {
-        updateRecommendationUrlWith("25")
+        composeTestRule.updateRecommendationUrlWith("25")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -122,10 +117,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testAllowNoPreferenceTransaction() {
-        updateRecommendationUrlWith("19")
+        composeTestRule.updateRecommendationUrlWith("19")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -143,10 +137,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testReviewNoChallengeTransaction() {
-        updateRecommendationUrlWith("24")
+        composeTestRule.updateRecommendationUrlWith("24")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -164,10 +157,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testAllowChallengeAsMandateTransaction() {
-        updateRecommendationUrlWith("18")
+        composeTestRule.updateRecommendationUrlWith("18")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -187,10 +179,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testWithoutSendingCRITransaction() {
-        updateRecommendationUrlWith("35")
+        composeTestRule.updateRecommendationUrlWith("35")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -208,10 +199,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testWithoutSendingSCATransaction() {
-        updateRecommendationUrlWith("60")
+        composeTestRule.updateRecommendationUrlWith("60")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -236,10 +226,9 @@ class RavelinIntegrationTest {
                 putString("sca_exemption", "DON_T_SET")
             }.commit()
 
-        updateRecommendationUrlWith("71")
+        composeTestRule.updateRecommendationUrlWith("71")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -259,7 +248,7 @@ class RavelinIntegrationTest {
 
     @Test
     fun testUsingSDKConfigTransaction() {
-        updateRecommendationUrlWith("78")
+        composeTestRule.updateRecommendationUrlWith("78")
 
         sharedPrefs
             .edit()
@@ -269,8 +258,7 @@ class RavelinIntegrationTest {
                 putBoolean("is_recommendation_halt_transaction_enabled", false)
             }.commit()
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -290,10 +278,9 @@ class RavelinIntegrationTest {
 
     @Test
     fun testPreventWithEmptyObjectTransaction() {
-        updateRecommendationUrlWith("67")
+        composeTestRule.updateRecommendationUrlWith("67")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -308,8 +295,8 @@ class RavelinIntegrationTest {
 
         Thread.sleep(2500)
 
-        awaitActivityThenRun(ResultActivity::class.java.name) {
-            onView(withText(TRANSACTION_PREVENTED)).check(matches(isDisplayed()))
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.assertResultContains(TRANSACTION_PREVENTED)
         }
     }
 
@@ -321,10 +308,9 @@ class RavelinIntegrationTest {
                 putBoolean("is_recommendation_halt_transaction_enabled", true)
             }.commit()
 
-        updateRecommendationUrlWith("5")
+        composeTestRule.updateRecommendationUrlWith("5")
 
-        onView(withText(PAY_WITH_CARD_LABEL))
-            .perform(click())
+        composeTestRule.clickFeature(PAY_WITH_CARD_LABEL)
 
         enterPaymentSheetDetails(
             CARD_NUMBER,
@@ -339,8 +325,8 @@ class RavelinIntegrationTest {
 
         Thread.sleep(5000)
 
-        awaitActivityThenRun(ResultActivity::class.java.name) {
-            onView(withText(TRANSACTION_HALTED)).check(matches(isDisplayed()))
+        awaitActivityThenRun(MainActivity::class.java.name) {
+            composeTestRule.assertResultContains(TRANSACTION_HALTED)
         }
     }
 }

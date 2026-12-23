@@ -1,136 +1,106 @@
 package com.judokit.android.examples.feature.noui
 
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import android.view.MenuItem
+import android.os.Parcelable
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.judokit.android.examples.R
-import com.judokit.android.examples.common.parcelable
-import com.judokit.android.examples.databinding.ActivityDemoNoUiPaymentBinding
+import com.judokit.android.examples.ui.theme.JudoKitAndroidTheme
 import com.judopay.judokit.android.JUDO_OPTIONS
 import com.judopay.judokit.android.Judo
 import com.judopay.judokit.android.JudoCardTransactionClient
-import com.judopay.judokit.android.model.JudoPaymentResult
 import com.judopay.judokit.android.model.code
 import com.judopay.judokit.android.model.toIntent
-import com.judopay.judokit.android.ui.common.ButtonState
 import kotlinx.coroutines.launch
 
-class DemoNoUiPaymentActivity : AppCompatActivity() {
-    private lateinit var binding: ActivityDemoNoUiPaymentBinding
-    private lateinit var viewModel: DemoNoUiPaymentViewModel
+/**
+ * Pays with [JudoCardTransactionClient], the SDK's API for paying without its UI.
+ *
+ * This is the app's one screen outside `MainActivity`: the client hosts the 3DS2 challenge on an
+ * Activity (or Fragment) that creates it before it is STARTED, so that a challenge result survives
+ * the Activity being recreated, even after process death. A Compose destination can't do that.
+ * The result is returned with [setResult], like the SDK's own payment screens.
+ */
+class DemoNoUiPaymentActivity : ComponentActivity() {
+    private val judo: Judo by lazy {
+        requireNotNull(intent.parcelable<Judo>(JUDO_OPTIONS)) { "Judo object is required" }.apply {
+            address?.administrativeDivision = ""
+        }
+    }
+
+    private val viewModel: DemoNoUiPaymentViewModel by viewModels { DemoNoUiPaymentViewModel.factory(judo) }
+
     private lateinit var client: JudoCardTransactionClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        binding = ActivityDemoNoUiPaymentBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            setDisplayShowHomeEnabled(true)
-        }
-
-        val judo = requireNotNull(intent.parcelable<Judo>(JUDO_OPTIONS)) { "Judo object is required" }
-        judo.address?.administrativeDivision = ""
-
-        viewModel =
-            ViewModelProvider(
-                this,
-                DemoNoUiPaymentViewModel.Factory(judo),
-            )[DemoNoUiPaymentViewModel::class.java]
-
         // Created on every onCreate (before STARTED) so a recreated Activity, even after process
         // death during the 3DS2 challenge, re-registers the challenge launcher and gets the result.
-        client = JudoCardTransactionClient.create(this, judo) { viewModel.onResult(it) }
+        client =
+            JudoCardTransactionClient.create(this, judo) {
+                viewModel.onIntent(DemoNoUiPaymentUiIntent.ResultReceived(it))
+            }
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.nestedScrollView) { view, insets ->
-            val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            view.updatePadding(bottom = maxOf(imeBottom, navBottom))
-            insets
+        setContent {
+            JudoKitAndroidTheme {
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                DemoNoUiPaymentScreen(
+                    state = state,
+                    initialCardInput = viewModel.initialCardInput,
+                    onPayment = { viewModel.onIntent(DemoNoUiPaymentUiIntent.PaymentClicked(it)) },
+                    onPreAuth = { viewModel.onIntent(DemoNoUiPaymentUiIntent.PreAuthClicked(it)) },
+                    onCheck = { viewModel.onIntent(DemoNoUiPaymentUiIntent.CheckClicked(it)) },
+                    onBack = { onBackPressedDispatcher.onBackPressed() },
+                )
+            }
         }
-
-        val initial = viewModel.initialCardInput
-        binding.cardNumberEditText.setText(initial.cardNumber)
-        binding.expirationDateEditText.setText(initial.expirationDate)
-        binding.cardholderNameEditText.setText(initial.cardholderName)
-        binding.securityNumberEditText.setText(initial.securityNumber)
-
-        binding.payWithCardButton.setOnClickListener { viewModel.payment(currentCardInput()) }
-        binding.preAuthWithCardButton.setOnClickListener { viewModel.preAuth(currentCardInput()) }
-        binding.checkCardButton.setOnClickListener { viewModel.check(currentCardInput()) }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.uiState.collect { handleState(it) } }
-                launch { viewModel.paymentResult.collect { onTransactionResult(it) } }
-                launch { viewModel.transactionRequest.collect { startTransaction(it) } }
+                viewModel.effects.collect(::handleEffect)
             }
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        if (item.itemId == android.R.id.home) {
-            onBackPressedDispatcher.onBackPressed()
-            true
-        } else {
-            super.onOptionsItemSelected(item)
-        }
-
-    private fun currentCardInput() =
-        CardInputState(
-            cardNumber = binding.cardNumberEditText.text.toString(),
-            expirationDate = binding.expirationDateEditText.text.toString(),
-            cardholderName = binding.cardholderNameEditText.text.toString(),
-            securityNumber = binding.securityNumberEditText.text.toString(),
-        )
-
-    private fun startTransaction(request: TransactionRequest) {
-        when (request) {
-            is TransactionRequest.Payment -> client.payment(request.details)
-            is TransactionRequest.PreAuth -> client.preAuth(request.details)
-            is TransactionRequest.Check -> client.check(request.details)
+    private fun handleEffect(effect: DemoNoUiPaymentUiEffect) {
+        when (effect) {
+            is DemoNoUiPaymentUiEffect.StartTransaction ->
+                when (val request = effect.request) {
+                    is TransactionRequest.Payment -> client.payment(request.details)
+                    is TransactionRequest.PreAuth -> client.preAuth(request.details)
+                    is TransactionRequest.Check -> client.check(request.details)
+                }
+            is DemoNoUiPaymentUiEffect.Finish -> {
+                setResult(effect.result.code, effect.result.toIntent())
+                finish()
+            }
         }
     }
 
-    private fun onTransactionResult(result: JudoPaymentResult) {
-        setResult(result.code, result.toIntent())
-        finish()
-    }
-
-    private fun handleState(state: ActivityState) {
-        when (state) {
-            is ActivityState.Idle -> {
-                binding.payWithCardButton.state = ButtonState.Enabled(R.string.feature_title_payment)
-                binding.preAuthWithCardButton.state = ButtonState.Enabled(R.string.feature_title_preauth)
-                binding.checkCardButton.state = ButtonState.Enabled(R.string.feature_title_check_card)
-            }
-            is ActivityState.PayWithCard -> {
-                binding.payWithCardButton.state = ButtonState.Loading
-                binding.preAuthWithCardButton.state = ButtonState.Disabled(R.string.feature_title_preauth)
-                binding.checkCardButton.state = ButtonState.Disabled(R.string.feature_title_check_card)
-            }
-            is ActivityState.PreAuthWithCard -> {
-                binding.payWithCardButton.state = ButtonState.Disabled(R.string.feature_title_payment)
-                binding.preAuthWithCardButton.state = ButtonState.Loading
-                binding.checkCardButton.state = ButtonState.Disabled(R.string.feature_title_check_card)
-            }
-            is ActivityState.CheckCard -> {
-                binding.payWithCardButton.state = ButtonState.Disabled(R.string.feature_title_payment)
-                binding.preAuthWithCardButton.state = ButtonState.Disabled(R.string.feature_title_preauth)
-                binding.checkCardButton.state = ButtonState.Loading
-            }
-        }
+    companion object {
+        fun createIntent(
+            context: Context,
+            judo: Judo,
+        ): Intent = Intent(context, DemoNoUiPaymentActivity::class.java).putExtra(JUDO_OPTIONS, judo)
     }
 }
+
+private inline fun <reified T : Parcelable> Intent.parcelable(key: String): T? =
+    when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> getParcelableExtra(key, T::class.java)
+        else -> {
+            @Suppress("DEPRECATION")
+            getParcelableExtra(key) as? T
+        }
+    }
