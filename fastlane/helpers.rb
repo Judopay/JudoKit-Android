@@ -48,14 +48,17 @@ def env_vars_valid?(var_names)
   return var_names.all? { |var_name| env_var_valid?(var_name) }
 end
 
-# Replace every secret in the text, including the single lines and the escaped form of a multi-line one
+# Replace every secret in the text with its name, including the single lines and the escaped form of a multi-line one.
+# `secrets` maps names to values.
 def redact(text, secrets:)
-  secrets
-    .flat_map { |secret| [secret, secret.dump[1..-2], *secret.lines.map(&:strip)] }
-    .reject(&:empty?)
-    .uniq
-    .sort_by { |secret| -secret.length }
-    .reduce(text) { |result, secret| result.gsub(secret, "[REDACTED]") }
+  labels = secrets.each_with_object({}) do |(name, secret), result|
+    [secret, secret.dump[1..-2], *secret.lines.map(&:strip)]
+      .reject(&:empty?)
+      .each { |form| result[form] ||= "[REDACTED #{name}]" }
+  end
+
+  # Longest first, so a secret that contains another one is replaced as a whole
+  text.gsub(Regexp.union(labels.keys.sort_by { |form| -form.length }), labels)
 end
 
 def inject_staging_environment(app:, sdk_root_path:)
