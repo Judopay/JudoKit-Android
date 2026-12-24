@@ -1,5 +1,6 @@
 import com.judopay.judokit.Namespaces
 import com.judopay.judokit.Versions
+import com.judopay.judokit.configureConsumerKeepRulesVerification
 
 plugins {
     id("judokit.android.library")
@@ -71,3 +72,12 @@ dependencies {
 
     testImplementation(project(":judokit-android"))
 }
+
+// Fails `check` if consumer-rules.pro gets broad enough to stop R8 shrinking apps that use the
+// SDK. Measured with the R8 Configuration Analyzer on the sample app's release build; the SDK's
+// rules kept 628 items when this was added.
+configureConsumerKeepRulesVerification(
+    appProjectPath = ":judokit-android-examples",
+    maxKeptItems = 700,
+    allowedDontwarn = listOf("com.judopay.", "com.ravelin."),
+)
